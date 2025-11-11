@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pulla Klikkeri</title>
+  <style>
+    body { font-family: sans-serif; background: #f7f6f2; color: #111; text-align: center; padding: 18px; }
+    h1 { font-size: 28px; margin: 6px; }
+    .big-btn { width: 220px; height: 220px; border-radius: 50%; font-size: 64px; border: none; background: linear-gradient(#ffd27a,#ffb347); box-shadow: 0 6px 18px rgba(0,0,0,0.15); cursor: pointer; }
+    .top-right { position: absolute; top: 12px; right: 12px; text-align: right; }
+    .tiny { font-size: 12px; color: #555; }
+    canvas { background: #fff; border-radius: 6px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Pulla Klikkeri</h1>
+  <div class="top-right">
+    <button id="prestigeBtn">🔁 Aloita alusta</button><br>
+    <label class="tiny">Kaupan aikaväli:</label>
+    <select id="tradeIntervalSelect">
+      <option value="1000">1 sekunti</option>
+      <option value="60000">60 sekuntia</option>
+    </select>
+    <div id="prestigeMsg" class="tiny"></div>
+  </div>
+
+  <p>Pullia: <span id="count">0</span></p>
+  <p>Tuotanto: <span id="prod">0.0</span> /s</p>
+  <button id="clickBtn" class="big-btn">🥐</button>
+
+  <h3>Markkinainventaario</h3>
+  <ul id="inventoryList"></ul>
+
+  <canvas id="marketChart" width="400" height="200"></canvas>
+
+  <script>
+    let count = 0;
+    let multiplier = 1;
+    const prestigeThreshold = 1000000;
+    const countEl = document.getElementById('count');
+    const prodEl = document.getElementById('prod');
+    const clickBtn = document.getElementById('clickBtn');
+    const prestigeBtn = document.getElementById('prestigeBtn');
+    const prestigeMsg = document.getElementById('prestigeMsg');
+    const tradeIntervalSelect = document.getElementById('tradeIntervalSelect');
+    const inventoryList = document.getElementById('inventoryList');
+
+    const marketKeys = ['sokeri', 'voi', 'muna'];
+    let marketPrices = { sokeri: 10, voi: 20, muna: 30 };
+    let marketInv = { sokeri: 0, voi: 0, muna: 0 };
+    let autoBuy = { sokeri: true, voi: true, muna: false };
+    let autoSell = { sokeri: false, voi: false, muna: true };
+
+    function updateUI() {
+      countEl.textContent = Math.floor(count);
+      prodEl.textContent = (multiplier * 0.5).toFixed(1);
+      inventoryList.innerHTML = '';
+      marketKeys.forEach(k => {
+        const li = document.createElement('li');
+        li.textContent = `${k}: ${marketInv[k]} kpl (hinta ${marketPrices[k]})`;
+        inventoryList.appendChild(li);
+      });
+    }
+
+    function saveGame() {
+      localStorage.setItem('pullaGame', JSON.stringify({ count, multiplier, marketInv }));
+    }
+
+    function loadGame() {
+      const data = JSON.parse(localStorage.getItem('pullaGame'));
+      if (data) {
+        count = data.count;
+        multiplier = data.multiplier;
+        marketInv = data.marketInv;
+      }
+    }
+
+    clickBtn.addEventListener('click', () => {
+      count += multiplier;
+      updateUI();
+      saveGame();
+    });
+
+    prestigeBtn.addEventListener('click', () => {
+      if (count >= prestigeThreshold) {
+        multiplier *= 2;
+        count = 0;
+        marketKeys.forEach(k => marketInv[k] = 0);
+        prestigeMsg.textContent = `Uusi kierros aloitettu! Kerroin nyt ${multiplier}x.`;
+        updateUI();
+        saveGame();
+      } else {
+        prestigeMsg.textContent = 'Tarvitset enemmän pullia aloittaaksesi alusta!';
+      }
+    });
+
+    let tradeInterval = 1000;
+    let tradeTimer;
+
+    function startTradeInterval() {
+      if (tradeTimer) clearInterval(tradeTimer);
+      tradeTimer = setInterval(() => {
+        marketKeys.forEach(k => {
+          if (autoBuy[k] && count >= marketPrices[k]) {
+            count -= marketPrices[k];
+            marketInv[k]++;
+          }
+          if (autoSell[k] && marketInv[k] > 0) {
+            marketInv[k]--;
+            count += marketPrices[k];
+          }
+        });
+        updateUI();
+        saveGame();
+      }, tradeInterval);
+    }
+
+    tradeIntervalSelect.addEventListener('change', () => {
+      tradeInterval = parseInt(tradeIntervalSelect.value);
+      startTradeInterval();
+    });
+
+    // Simuloitu kaavio
+    const ctx = document.getElementById('marketChart').getContext('2d');
+    let x = 0;
+    function drawChart() {
+      ctx.clearRect(0, 0, 400, 200);
+      ctx.beginPath();
+      ctx.moveTo(0, 200 - count % 200);
+      ctx.lineTo(400, 200 - (count + 50) % 200);
+      ctx.strokeStyle = '#ff9900';
+      ctx.stroke();
+    }
+
+    setInterval(() => {
+      drawChart();
+    }, 2000);
+
+    loadGame();
+    updateUI();
+    startTradeInterval();
+  </script>
+</body>
+</html>
